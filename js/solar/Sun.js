@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator.js';
 
+const SUN_TEXTURE_PATH = 'public/images/2k_sun.jpg';
+
 export class Sun {
   constructor(radius = 5.2) {
     this.radius = radius;
@@ -21,24 +23,37 @@ export class Sun {
   }
 
   init() {
-    // 1. Realistic Solar Surface (Convective plasma granules)
-    const sunTex = TextureGenerator.createSunTexture(512, 256);
-    const sunGeo = new THREE.SphereGeometry(this.radius, 48, 48);
+    // 1. Textured Solar Surface (2K photosphere texture, self-lit via emission)
+    const sunTex = new THREE.TextureLoader().load(
+      SUN_TEXTURE_PATH,
+      undefined,
+      undefined,
+      () => console.error(`[SolarSystem] Failed to load Sun texture: ${SUN_TEXTURE_PATH}`)
+    );
+    sunTex.colorSpace = THREE.SRGBColorSpace;
+    sunTex.wrapS = THREE.RepeatWrapping;
 
-    const sunMat = new THREE.MeshBasicMaterial({
-      color: 0xffcc33,
-      map: sunTex
+    const sunGeo = new THREE.SphereGeometry(this.radius, 48, 48);
+    const sunMat = new THREE.MeshStandardMaterial({
+      color: 0x000000, // Disable diffuse shading so the surface stays fully self-lit
+      map: sunTex,
+      emissive: 0xffffff,
+      emissiveMap: sunTex,
+      emissiveIntensity: 1.0,
+      roughness: 1.0,
+      metalness: 0.0
     });
 
     this.sunMesh = new THREE.Mesh(sunGeo, sunMat);
     this.group.add(this.sunMesh);
 
-    // 2. Solar Corona (Realistic, soft outer atmospheric halo)
+    // 2. Solar Corona (subtle limb glow, independent of the Sun's point light)
     const coronaTex = TextureGenerator.createSunCoronaTexture(512);
-    const coronaGeo = new THREE.PlaneGeometry(this.radius * 5.8, this.radius * 5.8);
+    const coronaGeo = new THREE.PlaneGeometry(this.radius * 2.8, this.radius * 2.8);
     const coronaMat = new THREE.MeshBasicMaterial({
       map: coronaTex,
       transparent: true,
+      opacity: 0.55,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false
@@ -64,8 +79,8 @@ export class Sun {
     if (this.coronaMesh && camera) {
       this.coronaMesh.quaternion.copy(camera.quaternion);
 
-      // Subtle organic pulsing of the corona
-      const pulse = 1.0 + Math.sin(time * 1.5) * 0.035;
+      // Very subtle organic pulsing of the restrained corona
+      const pulse = 1.0 + Math.sin(time * 1.5) * 0.015;
       this.coronaMesh.scale.set(pulse, pulse, 1.0);
     }
   }
