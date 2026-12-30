@@ -13,6 +13,8 @@ export const EARTH_TEXTURE_PATHS = Object.freeze({
   night: 'public/images/8k_earth_nightmap.jpg'
 });
 
+export const MOON_TEXTURE_PATH = 'public/images/2k_moon.jpg';
+
 export function computeSunDirection(earthWorldPosition, sunWorldPosition, target) {
   const dx = sunWorldPosition.x - earthWorldPosition.x;
   const dy = sunWorldPosition.y - earthWorldPosition.y;
@@ -215,13 +217,21 @@ export class CelestialBody {
       this.group.add(this.ringsMesh);
     }
 
-    // 5. Earth's Moon
+    // 5. Earth's Moon (2K texture, lit by the existing Sun point light)
     if (this.config.hasMoon && this.config.moon) {
       const moonCfg = this.config.moon;
-      const moonTex = TextureGenerator.createMoonTexture(256, 128);
+      const moonTex = new THREE.TextureLoader().load(
+        MOON_TEXTURE_PATH,
+        undefined,
+        undefined,
+        () => console.error(`[SolarSystem] Failed to load Moon texture: ${MOON_TEXTURE_PATH}`)
+      );
+      moonTex.colorSpace = THREE.SRGBColorSpace;
+      moonTex.wrapS = THREE.RepeatWrapping;
+
       const moonGeo = new THREE.SphereGeometry(moonCfg.radius, 24, 24);
       const moonMat = new THREE.MeshStandardMaterial({
-        color: 0xcccccc,
+        color: 0xffffff,
         map: moonTex,
         roughness: 0.85,
         metalness: 0.05

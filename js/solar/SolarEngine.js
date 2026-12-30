@@ -9,6 +9,8 @@ import { CameraDirector } from './CameraDirector.js';
 
 const DRAG_CLICK_THRESHOLD = 6;
 const MAX_CAMERA_DELTA = 1.5;
+const MILKY_WAY_TEXTURE_PATH = 'public/images/2k_stars_milky_way.jpg';
+const MILKY_WAY_BACKGROUND_INTENSITY = 0.55;
 
 export class SolarEngine {
   constructor(containerElement, tooltipElement, onPlanetSelect) {
@@ -21,6 +23,7 @@ export class SolarEngine {
     this.renderer = null;
     this.solarSystem = null;
     this.cameraDirector = null;
+    this.milkyWayTexture = null;
     this.stars = null;
 
     // Raycaster & Pointers
@@ -97,7 +100,8 @@ export class SolarEngine {
 
     this.container.appendChild(this.renderer.domElement);
 
-    // 4. Background Starfield
+    // 4. World-fixed Milky Way Background and Starfield
+    this.createMilkyWayBackground();
     this.createStarfield();
 
     // 5. Solar System (Sun, 8 Planets, Moon, Rings, Orbit lines)
@@ -116,6 +120,24 @@ export class SolarEngine {
 
     // 8. Start Continuous Animation Loop
     this.animate();
+  }
+
+  createMilkyWayBackground() {
+    const milkyWayTexture = new THREE.TextureLoader().load(
+      MILKY_WAY_TEXTURE_PATH,
+      undefined,
+      undefined,
+      () => console.error(`[SolarSystem] Failed to load Milky Way texture: ${MILKY_WAY_TEXTURE_PATH}`)
+    );
+    milkyWayTexture.mapping = THREE.EquirectangularReflectionMapping;
+    milkyWayTexture.colorSpace = THREE.SRGBColorSpace;
+    milkyWayTexture.wrapS = THREE.RepeatWrapping;
+    milkyWayTexture.wrapT = THREE.ClampToEdgeWrapping;
+
+    this.milkyWayTexture = milkyWayTexture;
+    this.scene.background = milkyWayTexture;
+    this.scene.backgroundIntensity = MILKY_WAY_BACKGROUND_INTENSITY;
+    this.scene.backgroundBlurriness = 0;
   }
 
   createStarfield() {
