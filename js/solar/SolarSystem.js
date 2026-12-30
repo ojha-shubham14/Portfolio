@@ -12,6 +12,7 @@ export class SolarSystem {
   constructor(scene) {
     this.scene = scene;
     this.sun = null;
+    this.sunWorldPosition = new THREE.Vector3();
     this.planets = [];
     this.orbitLinesGroup = new THREE.Group();
     this.orbitLinesGroup.name = 'orbit_lines';
@@ -29,16 +30,11 @@ export class SolarSystem {
     this.sun = new Sun(5.2);
     this.scene.add(this.sun.group);
 
-    // 2. Ambient starlight illumination (clean, neutral white fill light)
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+    // 2. Subtle ambient starlight so night hemispheres stay dark; the Sun is the key light
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.08);
     this.scene.add(ambientLight);
 
-    // 3. Directional observatory fill light to illuminate front faces
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.45);
-    dirLight.position.set(0, 80, 120);
-    this.scene.add(dirLight);
-
-    // 4. Create all 8 planets with their individual orbital configurations
+    // 3. Create all 8 planets with their individual orbital configurations
     PLANETS_CONFIG.forEach(cfg => {
       const body = new CelestialBody(cfg);
       this.planets.push(body);
@@ -66,11 +62,12 @@ export class SolarSystem {
     // Update Sun surface rotation and corona billboard
     if (this.sun) {
       this.sun.update(delta, time, camera);
+      this.sun.group.getWorldPosition(this.sunWorldPosition);
     }
 
-    // Update all planets
+    // Update all planets (Earth uses the live Sun world position for its city-light mask)
     for (let i = 0; i < this.planets.length; i++) {
-      this.planets[i].update(delta, time, speedMultiplier);
+      this.planets[i].update(delta, time, speedMultiplier, this.sunWorldPosition);
     }
   }
 }

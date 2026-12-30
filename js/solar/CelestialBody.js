@@ -7,6 +7,64 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator.js';
 
+export const EARTH_TEXTURE_PATHS = Object.freeze({
+  day: 'public/images/8k_earth_daymap.jpg',
+  clouds: 'public/images/8k_earth_clouds.jpg',
+  night: 'public/images/8k_earth_nightmap.jpg'
+});
+
+export function computeSunDirection(earthWorldPosition, sunWorldPosition, target) {
+  const dx = sunWorldPosition.x - earthWorldPosition.x;
+  const dy = sunWorldPosition.y - earthWorldPosition.y;
+  const dz = sunWorldPosition.z - earthWorldPosition.z;
+  const length = Math.hypot(dx, dy, dz) || 1;
+  target.x = dx / length;
+  target.y = dy / length;
+  target.z = dz / length;
+  return target;
+}
+
+/**
+ * Extends MeshStandardMaterial with a separate world-space city-light emission term.
+ * Built-in `emissive` stays untouched so existing hover highlighting continues to work.
+ */
+export function applyEarthCityLightsShader(shader, uniforms) {
+  shader.uniforms.uNightMap = uniforms.uNightMap;
+  shader.uniforms.uSunDirection = uniforms.uSunDirection;
+  shader.uniforms.uNightIntensity = uniforms.uNightIntensity;
+
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+varying vec3 vEarthWorldNormal;`
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+	vEarthWorldNormal = normalize( mat3( modelMatrix ) * normal );`
+    );
+
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+uniform sampler2D uNightMap;
+uniform vec3 uSunDirection;
+uniform float uNightIntensity;
+varying vec3 vEarthWorldNormal;`
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+	float earthSunFacing = dot( normalize( vEarthWorldNormal ), normalize( uSunDirection ) );
+	float earthNightMask = 1.0 - smoothstep( -0.20, 0.0, earthSunFacing );
+	totalEmissiveRadiance += texture2D( uNightMap, vMapUv ).rgb * earthNightMask * uNightIntensity;`
+    );
+
+  return shader;
+}
+
 export class CelestialBody {
   constructor(config) {
     this.config = config;
@@ -45,21 +103,30 @@ export class CelestialBody {
     // Orbit path line
     this.orbitLine = null;
 
+    // Earth-only city-light shader uniforms and reusable world-position scratch vector
+    this.earthUniforms = null;
+    this._earthWorldPosition = new THREE.Vector3();
+
     this.init();
   }
 
   init() {
     // 1. Create realistic planet texture & material
+    const isEarth = this.id === 'earth';
     const texture = this.getPlanetTexture();
     const geometry = new THREE.SphereGeometry(this.radius, 48, 48);
 
     const material = new THREE.MeshStandardMaterial({
-      color: this.config.color || 0xffffff,
+      color: isEarth ? 0xffffff : (this.config.color || 0xffffff),
       map: texture,
-      roughness: this.id === 'earth' ? 0.45 : (this.id === 'venus' ? 0.75 : 0.8),
+      roughness: isEarth ? 0.45 : (this.id === 'venus' ? 0.75 : 0.8),
       metalness: 0.05,
       bumpScale: 0.05
     });
+
+    if (isEarth) {
+      this.setupEarthMaterial(material);
+    }
 
     this.planetMesh = new THREE.Mesh(geometry, material);
     this.planetMesh.castShadow = true;
@@ -68,14 +135,17 @@ export class CelestialBody {
 
     // 2. Earth specific: Atmosphere clouds layer
     if (this.config.hasClouds) {
-      const cloudTex = TextureGenerator.createEarthCloudsTexture(512, 256);
+      const cloudTex = this.loadEarthTexture(EARTH_TEXTURE_PATHS.clouds);
       const cloudGeo = new THREE.SphereGeometry(this.radius * 1.025, 48, 48);
       const cloudMat = new THREE.MeshStandardMaterial({
-        map: cloudTex,
+        color: 0xffffff,
+        alphaMap: cloudTex,
         transparent: true,
         opacity: 0.85,
         blending: THREE.NormalBlending,
-        roughness: 0.9
+        roughness: 0.9,
+        metalness: 0,
+        depthWrite: false
       });
       this.cloudsMesh = new THREE.Mesh(cloudGeo, cloudMat);
       this.group.add(this.cloudsMesh);
@@ -185,11 +255,40 @@ export class CelestialBody {
     this.updatePosition();
   }
 
+  loadEarthTexture(path, colorSpace) {
+    const texture = new THREE.TextureLoader().load(
+      path,
+      undefined,
+      undefined,
+      () => console.error(`[SolarSystem] Failed to load Earth texture: ${path}`)
+    );
+    if (colorSpace !== undefined) {
+      texture.colorSpace = colorSpace;
+    }
+    texture.wrapS = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  setupEarthMaterial(material) {
+    const nightTexture = this.loadEarthTexture(EARTH_TEXTURE_PATHS.night, THREE.SRGBColorSpace);
+    const uniforms = {
+      uNightMap: { value: nightTexture },
+      uSunDirection: { value: new THREE.Vector3(1, 0, 0) },
+      uNightIntensity: { value: 1.8 }
+    };
+    this.earthUniforms = uniforms;
+
+    material.onBeforeCompile = (shader) => {
+      applyEarthCityLightsShader(shader, uniforms);
+    };
+    material.customProgramCacheKey = () => 'earth-city-lights-v1';
+  }
+
   getPlanetTexture() {
     switch (this.id) {
       case 'mercury': return TextureGenerator.createMercuryTexture();
       case 'venus': return TextureGenerator.createVenusTexture();
-      case 'earth': return TextureGenerator.createEarthTexture();
+      case 'earth': return this.loadEarthTexture(EARTH_TEXTURE_PATHS.day, THREE.SRGBColorSpace);
       case 'mars': return TextureGenerator.createMarsTexture();
       case 'jupiter': return TextureGenerator.createJupiterTexture();
       case 'saturn': return TextureGenerator.createSaturnTexture();
@@ -244,7 +343,7 @@ export class CelestialBody {
     this.setHover(this.isHovered);
   }
 
-  update(delta, time, speedMultiplier = 1.0) {
+  update(delta, time, speedMultiplier = 1.0, sunWorldPosition = null) {
     // 1. Orbital revolution around the sun
     this.orbitAngle += this.orbitSpeed * delta * speedMultiplier;
     this.updatePosition();
@@ -275,6 +374,16 @@ export class CelestialBody {
     this.planetMesh.scale.setScalar(this.currentScale);
     if (this.cloudsMesh) this.cloudsMesh.scale.setScalar(this.currentScale);
     if (this.atmosphereMesh) this.atmosphereMesh.scale.setScalar(this.currentScale);
+
+    // 6. Earth city-light mask: world-space direction from Earth toward the Sun
+    if (this.earthUniforms && sunWorldPosition) {
+      this.planetMesh.getWorldPosition(this._earthWorldPosition);
+      computeSunDirection(
+        this._earthWorldPosition,
+        sunWorldPosition,
+        this.earthUniforms.uSunDirection.value
+      );
+    }
   }
 
   updatePosition() {

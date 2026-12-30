@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { SolarSystem } from './SolarSystem.js';
 import { CameraDirector } from './CameraDirector.js';
 
+const DRAG_CLICK_THRESHOLD = 6;
+const MAX_CAMERA_DELTA = 1.5;
+
 export class SolarEngine {
   constructor(containerElement, tooltipElement, onPlanetSelect) {
     this.container = containerElement;
@@ -25,6 +28,8 @@ export class SolarEngine {
     this.mouse = new THREE.Vector2(-999, -999);
     this.hoveredPlanet = null;
     this.selectedPlanet = null;
+    this.pointerDown = null;
+    this.suppressClick = false;
 
     // Animation & Performance
     this.clock = new THREE.Clock();
@@ -32,7 +37,8 @@ export class SolarEngine {
     this.orbitSpeedMultiplier = 1.0;
 
     // Reduced motion detection
-    this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.reducedMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.reducedMotion = this.reducedMotionQuery ? this.reducedMotionQuery.matches : false;
 
     this.init();
   }
@@ -68,7 +74,7 @@ export class SolarEngine {
 
     // 2. Camera
     this.camera = new THREE.PerspectiveCamera(45, width / height, 0.5, 1000);
-    this.camera.position.set(0, 72, 115);
+    this.camera.position.set(0, 38, 115);
     this.camera.lookAt(0, 0, 0);
 
     // 3. Renderer
@@ -97,8 +103,13 @@ export class SolarEngine {
     // 5. Solar System (Sun, 8 Planets, Moon, Rings, Orbit lines)
     this.solarSystem = new SolarSystem(this.scene);
 
-    // 6. Camera Director
-    this.cameraDirector = new CameraDirector(this.camera, this.renderer.domElement);
+    // 6. Camera Director (launch at the close overview radius for this viewport before the first frame)
+    this.cameraDirector = new CameraDirector(
+      this.camera,
+      this.renderer.domElement,
+      { reducedMotion: this.reducedMotion }
+    );
+    this.cameraDirector.setViewport(width, height, { immediate: true });
 
     // 7. Event Listeners
     this.setupListeners();
@@ -152,9 +163,21 @@ export class SolarEngine {
   setupListeners() {
     window.addEventListener('resize', () => this.onResize(), { passive: true });
 
-    // Pointer move for raycasting
+    if (this.reducedMotionQuery && this.reducedMotionQuery.addEventListener) {
+      this.reducedMotionQuery.addEventListener('change', (event) => {
+        this.reducedMotion = event.matches;
+        if (this.cameraDirector) {
+          this.cameraDirector.setReducedMotion(event.matches);
+        }
+      });
+    }
+
+    // Pointer tracking for raycasting, drag-vs-click separation, and grab cursor state
+    this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), { passive: true });
     this.container.addEventListener('pointermove', (e) => this.onPointerMove(e), { passive: true });
     this.container.addEventListener('pointerleave', () => this.onPointerLeave(), { passive: true });
+    this.container.addEventListener('pointerup', (e) => this.onPointerUp(e), { passive: true });
+    this.container.addEventListener('pointercancel', (e) => this.onPointerUp(e), { passive: true });
 
     // Click / Tap for planet selection
     this.container.addEventListener('click', (e) => this.onClick(e));
@@ -170,26 +193,71 @@ export class SolarEngine {
 
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+
+    if (this.cameraDirector) {
+      this.cameraDirector.setViewport(width, height);
+    }
   }
 
-  onPointerMove(e) {
+  setRayFromClientPoint(clientX, clientY) {
     const rect = this.container.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
 
     this.mouse.x = (x / rect.width) * 2 - 1;
     this.mouse.y = -(y / rect.height) * 2 + 1;
-
-    this.checkHover();
   }
 
-  onPointerLeave() {
+  getPlanetAtClientPoint(clientX, clientY) {
+    if (!this.solarSystem) return null;
+    this.setRayFromClientPoint(clientX, clientY);
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+    const hitSpheres = this.solarSystem.getHitSpheres();
+    const intersects = this.raycaster.intersectObjects(hitSpheres, false);
+    return intersects.length > 0 ? intersects[0].object.userData.planet : null;
+  }
+
+  clearHover() {
     this.mouse.set(-999, -999);
     if (this.hoveredPlanet) {
       this.hoveredPlanet.setHover(false);
       this.hoveredPlanet = null;
     }
     this.hideTooltip();
+  }
+
+  onPointerDown(e) {
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.pointerDown = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+    this.suppressClick = false;
+  }
+
+  onPointerMove(e) {
+    if (this.pointerDown && e.pointerId === this.pointerDown.pointerId) {
+      const moved = Math.hypot(e.clientX - this.pointerDown.x, e.clientY - this.pointerDown.y);
+      if (moved > DRAG_CLICK_THRESHOLD) {
+        this.suppressClick = true;
+        this.clearHover();
+        this.container.style.cursor = 'grabbing';
+      }
+      return;
+    }
+
+    this.setRayFromClientPoint(e.clientX, e.clientY);
+    this.checkHover();
+  }
+
+  onPointerUp(e) {
+    if (!this.pointerDown || e.pointerId !== this.pointerDown.pointerId) return;
+    this.pointerDown = null;
+    if (this.container.style.cursor === 'grabbing') {
+      this.container.style.cursor = 'default';
+    }
+  }
+
+  onPointerLeave() {
+    this.clearHover();
     this.container.style.cursor = 'default';
   }
 
@@ -224,8 +292,13 @@ export class SolarEngine {
   }
 
   onClick(e) {
-    if (this.hoveredPlanet) {
-      this.selectPlanet(this.hoveredPlanet);
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
+    const planet = this.getPlanetAtClientPoint(e.clientX, e.clientY);
+    if (planet) {
+      this.selectPlanet(planet);
     }
   }
 
@@ -304,7 +377,8 @@ export class SolarEngine {
   animate() {
     this.animationFrameId = requestAnimationFrame(() => this.animate());
 
-    const delta = Math.min(this.clock.getDelta(), 0.1);
+    const rawDelta = this.clock.getDelta();
+    const delta = Math.min(rawDelta, 0.1);
     const time = this.clock.getElapsedTime();
 
     // 1. Update Celestial Bodies
@@ -313,9 +387,11 @@ export class SolarEngine {
       this.solarSystem.update(delta, time, this.camera, speed);
     }
 
-    // 2. Update Camera Transitions
+    // 2. Update Camera Transitions & Overview Orbit
+    // Use real elapsed time (with a generous cap) so the 90s revolution, drag inertia,
+    // and return flight stay on schedule even when rendering runs below 10 fps.
     if (this.cameraDirector) {
-      this.cameraDirector.update(delta, time);
+      this.cameraDirector.update(Math.min(rawDelta, MAX_CAMERA_DELTA), time);
     }
 
     // 3. Keep Tooltip pinned if hovered planet moves

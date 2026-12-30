@@ -657,6 +657,54 @@ img {
   display: block;
 }
 
+/* Overview Camera Controls Hint */
+.solar-controls-hint {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 25;
+  margin: 0;
+  padding: 6px 12px;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--stellar-muted);
+  background: rgba(3, 6, 13, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-full);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.solar-hint-touch {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .solar-hint-desktop {
+    display: none;
+  }
+
+  .solar-hint-touch {
+    display: inline;
+  }
+}
+
+@media (max-width: 640px) {
+  .solar-controls-hint {
+    top: 12px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+    padding: 5px 10px;
+    font-size: 0.64rem;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
 /* Dynamic 3D Tooltip Label */
 .planet-tooltip {
   position: absolute;
