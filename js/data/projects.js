@@ -80,21 +80,21 @@ export const PLANETS_CONFIG = [
     project: {
       slot: '01',
       title: 'JANSAHAY',
-      subtitle: 'AI-Driven Scheme Matching Platform',
+      subtitle: 'Government Scheme Discovery and Eligibility Matching',
       status: 'FLAGSHIP PROJECT',
       type: 'active',
-      tagline: 'Empowering citizens by automatically matching public welfare schemes through intelligent RAG pipelines and multi-criteria eligibility filtering.',
-      description: 'Citizens frequently miss out on critical government benefits due to fragmented portals, bureaucratic eligibility rules, and language barriers. JanSahay bridges this gap with an intuitive natural-language conversational engine backed by a resilient FastAPI service, vector retrieval, and normalized relational modeling.',
-      technologies: ['React', 'FastAPI', 'Python', 'LangChain', 'RAG / Vector Search', 'MySQL', 'Docker'],
-      features: [
-        'Semantic Profile & Scheme Matching using dense vector embeddings',
-        'Multi-attribute Eligibility Reasoning (Age, Income, Occupation, Region)',
-        'Conversational Q&A with strict citation grounding to prevent hallucination',
-        'High-performance FastAPI REST API layer with optimized MySQL relational mapping',
-        'Responsive, accessible user interface built in React'
+      tagline: 'Find government financial assistance without knowing a scheme’s name.',
+      description: 'JanSahay is a need-first platform for discovering government financial assistance. Users answer a short set of questions, and a deterministic rule engine shows which programs match, which do not, and which need more information.',
+      technologies: ['React', 'TypeScript', 'Tailwind CSS', 'FastAPI', 'Python', 'PostgreSQL', 'SQLAlchemy', 'Alembic'],
+       features: [
+        'Rule-based matching: each program shows as matches, does not match, or needs more information',
+        'Rule-by-rule breakdown of every check behind a result',
+        'FastAPI REST API backed by PostgreSQL, with Alembic migrations',
+        'Interface in English, Hindi, Kannada, Tamil and Telugu, with three themes',
+        'Optional nearby-bank finder for PM-Vidyalaxmi using OpenStreetMap data'
       ],
-      github: 'https://github.com/ojha-shubham14/JanSahay',
-      demo: 'https://ojha-shubham14.github.io/JanSahay/'
+      github: 'https://github.com/ojha-shubham14/JanSahay2.0',
+      demo: 'https://jansahay-2-0.vercel.app'
     }
   },
   {
