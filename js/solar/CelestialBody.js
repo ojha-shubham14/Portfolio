@@ -5,15 +5,45 @@
  */
 
 import * as THREE from 'three';
-import { TextureGenerator } from './TextureGenerator.js';
 
 export const EARTH_TEXTURE_PATHS = Object.freeze({
-  day: 'public/images/8k_earth_daymap.jpg',
-  clouds: 'public/images/8k_earth_clouds.jpg',
-  night: 'public/images/8k_earth_nightmap.jpg'
+  day: 'public/images/2k_earth_daymap.jpg',
+  clouds: 'public/images/2k_earth_clouds.jpg',
+  night: 'public/images/2k_earth_nightmap.jpg'
 });
 
+export const PLANET_TEXTURE_PATHS = Object.freeze({
+  mercury: 'public/images/2k_mercury.jpg',
+  venus: 'public/images/2k_venus_atmosphere.jpg',
+  earth: EARTH_TEXTURE_PATHS.day,
+  mars: 'public/images/2k_mars.jpg',
+  jupiter: 'public/images/2k_jupiter.jpg',
+  saturn: 'public/images/2k_saturn.jpg',
+  uranus: 'public/images/2k_uranus.jpg',
+  neptune: 'public/images/2k_neptune.jpg'
+});
+
+export const SATURN_RING_TEXTURE_PATH = 'public/images/2k_saturn_ring_alpha.png';
 export const MOON_TEXTURE_PATH = 'public/images/2k_moon.jpg';
+
+const textureLoader = new THREE.TextureLoader();
+
+function loadTexture(path, {
+  colorSpace = THREE.SRGBColorSpace,
+  wrapS = THREE.RepeatWrapping,
+  wrapT = THREE.ClampToEdgeWrapping
+} = {}) {
+  const texture = textureLoader.load(
+    path,
+    undefined,
+    undefined,
+    () => console.error(`[SolarSystem] Failed to load texture: ${path}`)
+  );
+  texture.colorSpace = colorSpace;
+  texture.wrapS = wrapS;
+  texture.wrapT = wrapT;
+  return texture;
+}
 
 export function computeSunDirection(earthWorldPosition, sunWorldPosition, target) {
   const dx = sunWorldPosition.x - earthWorldPosition.x;
@@ -119,7 +149,7 @@ export class CelestialBody {
     const geometry = new THREE.SphereGeometry(this.radius, 48, 48);
 
     const material = new THREE.MeshStandardMaterial({
-      color: isEarth ? 0xffffff : (this.config.color || 0xffffff),
+      color: 0xffffff,
       map: texture,
       roughness: isEarth ? 0.45 : (this.id === 'venus' ? 0.75 : 0.8),
       metalness: 0.05,
@@ -137,7 +167,9 @@ export class CelestialBody {
 
     // 2. Earth specific: Atmosphere clouds layer
     if (this.config.hasClouds) {
-      const cloudTex = this.loadEarthTexture(EARTH_TEXTURE_PATHS.clouds);
+      const cloudTex = loadTexture(EARTH_TEXTURE_PATHS.clouds, {
+        colorSpace: THREE.NoColorSpace
+      });
       const cloudGeo = new THREE.SphereGeometry(this.radius * 1.025, 48, 48);
       const cloudMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -201,7 +233,10 @@ export class CelestialBody {
       }
       ringGeo.attributes.uv.needsUpdate = true;
 
-      const ringTex = TextureGenerator.createSaturnRingTexture(512);
+      const ringTex = loadTexture(SATURN_RING_TEXTURE_PATH, {
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping
+      });
       const ringMat = new THREE.MeshStandardMaterial({
         map: ringTex,
         side: THREE.DoubleSide,
@@ -220,14 +255,7 @@ export class CelestialBody {
     // 5. Earth's Moon (2K texture, lit by the existing Sun point light)
     if (this.config.hasMoon && this.config.moon) {
       const moonCfg = this.config.moon;
-      const moonTex = new THREE.TextureLoader().load(
-        MOON_TEXTURE_PATH,
-        undefined,
-        undefined,
-        () => console.error(`[SolarSystem] Failed to load Moon texture: ${MOON_TEXTURE_PATH}`)
-      );
-      moonTex.colorSpace = THREE.SRGBColorSpace;
-      moonTex.wrapS = THREE.RepeatWrapping;
+      const moonTex = loadTexture(MOON_TEXTURE_PATH);
 
       const moonGeo = new THREE.SphereGeometry(moonCfg.radius, 24, 24);
       const moonMat = new THREE.MeshStandardMaterial({
@@ -265,22 +293,8 @@ export class CelestialBody {
     this.updatePosition();
   }
 
-  loadEarthTexture(path, colorSpace) {
-    const texture = new THREE.TextureLoader().load(
-      path,
-      undefined,
-      undefined,
-      () => console.error(`[SolarSystem] Failed to load Earth texture: ${path}`)
-    );
-    if (colorSpace !== undefined) {
-      texture.colorSpace = colorSpace;
-    }
-    texture.wrapS = THREE.RepeatWrapping;
-    return texture;
-  }
-
   setupEarthMaterial(material) {
-    const nightTexture = this.loadEarthTexture(EARTH_TEXTURE_PATHS.night, THREE.SRGBColorSpace);
+    const nightTexture = loadTexture(EARTH_TEXTURE_PATHS.night);
     const uniforms = {
       uNightMap: { value: nightTexture },
       uSunDirection: { value: new THREE.Vector3(1, 0, 0) },
@@ -295,17 +309,7 @@ export class CelestialBody {
   }
 
   getPlanetTexture() {
-    switch (this.id) {
-      case 'mercury': return TextureGenerator.createMercuryTexture();
-      case 'venus': return TextureGenerator.createVenusTexture();
-      case 'earth': return this.loadEarthTexture(EARTH_TEXTURE_PATHS.day, THREE.SRGBColorSpace);
-      case 'mars': return TextureGenerator.createMarsTexture();
-      case 'jupiter': return TextureGenerator.createJupiterTexture();
-      case 'saturn': return TextureGenerator.createSaturnTexture();
-      case 'uranus': return TextureGenerator.createUranusTexture();
-      case 'neptune': return TextureGenerator.createNeptuneTexture();
-      default: return TextureGenerator.createMercuryTexture();
-    }
+    return loadTexture(PLANET_TEXTURE_PATHS[this.id]);
   }
 
   createOrbitLine() {
