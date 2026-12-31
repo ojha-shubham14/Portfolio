@@ -103,6 +103,7 @@ export class CelestialBody {
     this.id = config.id;
     this.name = config.name;
     this.radius = config.radius;
+    this.hitRadius = config.hitRadius ?? Math.max(config.radius * 2.2, 3.2);
     this.orbitRadius = config.orbitRadius;
     this.orbitSpeed = config.orbitSpeed;
     this.rotationSpeed = config.rotationSpeed;
@@ -163,6 +164,7 @@ export class CelestialBody {
     this.planetMesh = new THREE.Mesh(geometry, material);
     this.planetMesh.castShadow = true;
     this.planetMesh.receiveShadow = true;
+    this.planetMesh.userData = { planet: this };
     this.group.add(this.planetMesh);
 
     // 2. Earth specific: Atmosphere clouds layer
@@ -249,6 +251,7 @@ export class CelestialBody {
       // Tilt Saturn rings naturally (27 degrees tilt)
       this.ringsMesh.rotation.x = Math.PI * 0.5 + 0.42;
       this.ringsMesh.rotation.y = 0.15;
+      this.ringsMesh.userData = { planet: this };
       this.group.add(this.ringsMesh);
     }
 
@@ -268,22 +271,23 @@ export class CelestialBody {
       this.moon = {
         mesh: new THREE.Mesh(moonGeo, moonMat),
         orbitRadius: moonCfg.orbitRadius,
+        verticalAmplitude: moonCfg.verticalAmplitude ?? 0.35,
         orbitSpeed: moonCfg.orbitSpeed,
         angle: Math.random() * Math.PI * 2
       };
+      this.moon.mesh.userData = { planet: this };
       this.group.add(this.moon.mesh);
     }
 
     // 6. Invisible expanded hit sphere for smooth raycasting / tap responsiveness
-    const hitRadius = Math.max(this.radius * 2.2, 3.2);
-    const hitGeo = new THREE.SphereGeometry(hitRadius, 16, 16);
+    const hitGeo = new THREE.SphereGeometry(this.hitRadius, 16, 16);
     const hitMat = new THREE.MeshBasicMaterial({
       visible: false,
       transparent: true,
       opacity: 0.0
     });
     this.hitSphere = new THREE.Mesh(hitGeo, hitMat);
-    this.hitSphere.userData = { planet: this };
+    this.hitSphere.userData = { planet: this, hitRadius: this.hitRadius };
     this.group.add(this.hitSphere);
 
     // 7. Orbit path visual line (subtle, low-opacity, realistic observatory aid)
@@ -377,7 +381,7 @@ export class CelestialBody {
       this.moon.angle += this.moon.orbitSpeed * delta * speedMultiplier;
       this.moon.mesh.position.set(
         Math.cos(this.moon.angle) * this.moon.orbitRadius,
-        Math.sin(this.moon.angle * 0.5) * 0.35,
+        Math.sin(this.moon.angle * 0.5) * this.moon.verticalAmplitude,
         Math.sin(this.moon.angle) * this.moon.orbitRadius
       );
       this.moon.mesh.rotation.y += 0.01;
@@ -388,6 +392,7 @@ export class CelestialBody {
     this.planetMesh.scale.setScalar(this.currentScale);
     if (this.cloudsMesh) this.cloudsMesh.scale.setScalar(this.currentScale);
     if (this.atmosphereMesh) this.atmosphereMesh.scale.setScalar(this.currentScale);
+    if (this.ringsMesh) this.ringsMesh.scale.setScalar(this.currentScale);
 
     // 6. Earth city-light mask: world-space direction from Earth toward the Sun
     if (this.earthUniforms && sunWorldPosition) {
@@ -413,5 +418,12 @@ export class CelestialBody {
     const pos = new THREE.Vector3();
     this.planetMesh.getWorldPosition(pos);
     return pos;
+  }
+
+  getSelectableMeshes() {
+    const meshes = [this.planetMesh];
+    if (this.ringsMesh) meshes.push(this.ringsMesh);
+    if (this.moon) meshes.push(this.moon.mesh);
+    return meshes;
   }
 }

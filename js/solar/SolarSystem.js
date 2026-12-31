@@ -58,10 +58,14 @@ export class SolarSystem {
     return this.planets.map(p => p.hitSphere).filter(Boolean);
   }
 
-  update(delta, time, camera, speedMultiplier = 1.0) {
+  getSurfaceTargets() {
+    return this.planets.flatMap(p => p.getSelectableMeshes());
+  }
+
+  update(delta, time, camera, speedMultiplier = 1.0, reducedMotion = false) {
     // Update Sun surface rotation and corona billboard
     if (this.sun) {
-      this.sun.update(delta, time, camera);
+      this.sun.update(delta, time, camera, reducedMotion);
       this.sun.group.getWorldPosition(this.sunWorldPosition);
     }
 
