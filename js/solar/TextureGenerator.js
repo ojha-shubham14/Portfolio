@@ -54,30 +54,6 @@ export class TextureGenerator {
   }
 
   /**
-   * Generates Sun Corona halo texture
-   */
-  static createSunCoronaTexture(size = 512) {
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const cx = size / 2;
-    const cy = size / 2;
-
-    const grad = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.5);
-    grad.addColorStop(0.0, 'rgba(255, 245, 210, 1.0)');
-    grad.addColorStop(0.18, 'rgba(255, 175, 45, 0.85)');
-    grad.addColorStop(0.42, 'rgba(255, 100, 15, 0.35)');
-    grad.addColorStop(0.75, 'rgba(190, 45, 5, 0.08)');
-    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    return new THREE.CanvasTexture(canvas);
-  }
-
-  /**
    * Generates Mercury texture (pockmarked cratered basalt)
    */
   static createMercuryTexture(width = 512, height = 256) {

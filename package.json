@@ -5,7 +5,8 @@
   "main": "index.html",
   "scripts": {
     "dev": "node serve.js",
-    "start": "node serve.js"
+    "start": "node serve.js",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/planet-scale.test.mjs tests/interaction.test.mjs tests/sun-corona.test.mjs"
   },
   "keywords": [
     "portfolio",

@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { TextureGenerator } from './TextureGenerator.js';
+import { CORONA_QUAD_SIZE, createCoronaMaterial, getCoronaTimeStep } from './SunCorona.js';
 
 const SUN_TEXTURE_PATH = 'public/images/2k_sun.jpg';
 
@@ -17,6 +17,8 @@ export class Sun {
 
     this.sunMesh = null;
     this.coronaMesh = null;
+    this.coronaMaterial = null;
+    this.coronaTime = 0;
     this.light = null;
 
     this.init();
@@ -47,19 +49,15 @@ export class Sun {
     this.sunMesh = new THREE.Mesh(sunGeo, sunMat);
     this.group.add(this.sunMesh);
 
-    // 2. Solar Corona (subtle limb glow, independent of the Sun's point light)
-    const coronaTex = TextureGenerator.createSunCoronaTexture(512);
-    const coronaGeo = new THREE.PlaneGeometry(this.radius * 2.8, this.radius * 2.8);
-    const coronaMat = new THREE.MeshBasicMaterial({
-      map: coronaTex,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
+    // 2. Solar Corona (short shader flames/prominences, independent of the point light)
+    const lowPower = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(pointer: coarse)').matches
+      : false;
+    const coronaSize = this.radius * CORONA_QUAD_SIZE;
+    const coronaGeo = new THREE.PlaneGeometry(coronaSize, coronaSize);
+    this.coronaMaterial = createCoronaMaterial({ lowPower });
 
-    this.coronaMesh = new THREE.Mesh(coronaGeo, coronaMat);
+    this.coronaMesh = new THREE.Mesh(coronaGeo, this.coronaMaterial);
     this.group.add(this.coronaMesh);
 
     // 3. Central PointLight to illuminate the orbiting planets
@@ -69,19 +67,21 @@ export class Sun {
     this.group.add(this.light);
   }
 
-  update(delta, time, camera) {
+  update(delta, time, camera, reducedMotion = false) {
     // Subtle axial rotation of the solar surface
     if (this.sunMesh) {
       this.sunMesh.rotation.y += delta * 0.04;
     }
 
-    // Billboard the corona plane towards the active camera
+    // Accumulate shader time separately so reduced-motion changes never jump the flames
+    this.coronaTime += getCoronaTimeStep(delta, reducedMotion);
+    if (this.coronaMaterial) {
+      this.coronaMaterial.uniforms.uTime.value = this.coronaTime;
+    }
+
+    // Billboard the corona quad towards the active camera
     if (this.coronaMesh && camera) {
       this.coronaMesh.quaternion.copy(camera.quaternion);
-
-      // Very subtle organic pulsing of the restrained corona
-      const pulse = 1.0 + Math.sin(time * 1.5) * 0.015;
-      this.coronaMesh.scale.set(pulse, pulse, 1.0);
     }
   }
 }

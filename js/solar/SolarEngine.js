@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { SolarSystem } from './SolarSystem.js';
 import { CameraDirector } from './CameraDirector.js';
+import { pickPlanetFromHits } from './Interaction.js';
 
 const DRAG_CLICK_THRESHOLD = 6;
 const MAX_CAMERA_DELTA = 1.5;
@@ -230,13 +231,23 @@ export class SolarEngine {
     this.mouse.y = -(y / rect.height) * 2 + 1;
   }
 
+  pickPlanetAtCurrentRay() {
+    if (!this.solarSystem) return null;
+
+    const surfaceHits = this.raycaster.intersectObjects(this.solarSystem.getSurfaceTargets(), false);
+    const surfacePlanet = pickPlanetFromHits(surfaceHits, [], this.raycaster.ray);
+    if (surfacePlanet) return surfacePlanet;
+
+    const hitSpheres = this.solarSystem.getHitSpheres();
+    const hitSphereHits = this.raycaster.intersectObjects(hitSpheres, false);
+    return pickPlanetFromHits([], hitSphereHits, this.raycaster.ray);
+  }
+
   getPlanetAtClientPoint(clientX, clientY) {
     if (!this.solarSystem) return null;
     this.setRayFromClientPoint(clientX, clientY);
     this.raycaster.setFromCamera(this.mouse, this.camera);
-    const hitSpheres = this.solarSystem.getHitSpheres();
-    const intersects = this.raycaster.intersectObjects(hitSpheres, false);
-    return intersects.length > 0 ? intersects[0].object.userData.planet : null;
+    return this.pickPlanetAtCurrentRay();
   }
 
   clearHover() {
@@ -286,13 +297,9 @@ export class SolarEngine {
   checkHover() {
     if (!this.solarSystem) return;
     this.raycaster.setFromCamera(this.mouse, this.camera);
-    const hitSpheres = this.solarSystem.getHitSpheres();
-    const intersects = this.raycaster.intersectObjects(hitSpheres, false);
+    const planet = this.pickPlanetAtCurrentRay();
 
-    if (intersects.length > 0) {
-      const hit = intersects[0];
-      const planet = hit.object.userData.planet;
-
+    if (planet) {
       if (this.hoveredPlanet !== planet) {
         if (this.hoveredPlanet) {
           this.hoveredPlanet.setHover(false);
@@ -406,7 +413,7 @@ export class SolarEngine {
     // 1. Update Celestial Bodies
     if (this.solarSystem) {
       const speed = this.reducedMotion ? 0.05 : this.orbitSpeedMultiplier;
-      this.solarSystem.update(delta, time, this.camera, speed);
+      this.solarSystem.update(delta, time, this.camera, speed, this.reducedMotion);
     }
 
     // 2. Update Camera Transitions & Overview Orbit

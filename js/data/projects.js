@@ -7,7 +7,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'mercury',
     name: 'Mercury',
-    radius: 0.9,
+    radius: 1.35,
+    hitRadius: 4.8,
     orbitRadius: 16,
     orbitSpeed: 0.038,
     rotationSpeed: 0.008,
@@ -34,7 +35,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'venus',
     name: 'Venus',
-    radius: 1.5,
+    radius: 2.25,
+    hitRadius: 4.95,
     orbitRadius: 23,
     orbitSpeed: 0.026,
     rotationSpeed: -0.004,
@@ -62,7 +64,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'earth',
     name: 'Earth',
-    radius: 1.6,
+    radius: 2.4,
+    hitRadius: 5.28,
     orbitRadius: 31,
     orbitSpeed: 0.019,
     rotationSpeed: 0.015,
@@ -72,8 +75,9 @@ export const PLANETS_CONFIG = [
     hasClouds: true,
     hasMoon: true,
     moon: {
-      radius: 0.42,
-      orbitRadius: 3.2,
+      radius: 0.63,
+      orbitRadius: 4.8,
+      verticalAmplitude: 0.525,
       orbitSpeed: 0.065,
       color: '#c5c5c5'
     },
@@ -100,7 +104,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'mars',
     name: 'Mars',
-    radius: 1.2,
+    radius: 1.8,
+    hitRadius: 4.8,
     orbitRadius: 40,
     orbitSpeed: 0.014,
     rotationSpeed: 0.013,
@@ -128,7 +133,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'jupiter',
     name: 'Jupiter',
-    radius: 3.6,
+    radius: 4.32,
+    hitRadius: 9.504,
     orbitRadius: 52,
     orbitSpeed: 0.009,
     rotationSpeed: 0.024,
@@ -155,15 +161,16 @@ export const PLANETS_CONFIG = [
   {
     id: 'saturn',
     name: 'Saturn',
-    radius: 3.0,
+    radius: 3.6,
+    hitRadius: 7.92,
     orbitRadius: 65,
     orbitSpeed: 0.0068,
     rotationSpeed: 0.021,
     color: '#e2bf7d',
     hasRings: true,
     rings: {
-      innerRadius: 3.8,
-      outerRadius: 6.8
+      innerRadius: 4.56,
+      outerRadius: 8.16
     },
     project: {
       slot: '06',
@@ -186,7 +193,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'uranus',
     name: 'Uranus',
-    radius: 2.1,
+    radius: 2.52,
+    hitRadius: 5.544,
     orbitRadius: 76,
     orbitSpeed: 0.0048,
     rotationSpeed: -0.014,
@@ -214,7 +222,8 @@ export const PLANETS_CONFIG = [
   {
     id: 'neptune',
     name: 'Neptune',
-    radius: 2.0,
+    radius: 2.4,
+    hitRadius: 5.28,
     orbitRadius: 87,
     orbitSpeed: 0.0035,
     rotationSpeed: 0.016,
